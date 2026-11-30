@@ -1,66 +1,66 @@
-> **Modelo ADR** — Copie este arquivo, renomeie para o script (ex.: `docs/scripts/coleta_PGE_GPDR_tjsp_fase_capa.md`) e preencha todas as seções. Registre decisões de pipeline, parâmetros e lições aprendidas.
+> **Modelo de ADR de script.** Copie este arquivo para `docs/scripts/<nome_do_script>.md`, preencha todas as seções e registre a página no `nav` do `mkdocs.yml`. As regras de escrita estão em [como documentar](../guias/como_documentar.md), e os textos em itálico abaixo são instruções que saem da página final.
 
-# [Nome do Script] – `scripts/nome_do_script.py`
+# [Nome do Script] – `scripts/<nome_do_script>.py`
 
 | Metadado            | Valor                                      |
 |---------------------|--------------------------------------------|
-| Data de criação     | YYYY-MM-DD                                 |
-| Data de atualização | YYYY-MM-DD                                 |
-| Responsável(is)     | @username_github                           |
-| Dependências principais | `pandas`, `curl_cffi` (via módulo em src) |
+| Data de criação     | AAAA-MM-DD                                 |
+| Data de atualização | AAAA-MM-DD                                 |
+| Responsável(is)     | @usuario_github                            |
+| Dependências principais | Pacotes externos e módulos de `src/` que o script usa |
 
 ## Contexto e Motivação
 
-*Qual pipeline esse script executa? Por que ele é necessário?*  
-*Exemplo: Coleta em lote de todos os processos listados no arquivo `PGE.GPDR.json`, enriquecendo a base com dados de movimentação do TJSP.*
+*Que etapa do pipeline o script executa e por que ela precisa de um script próprio.*
+
+Exemplo. A base de um projeto termina em JSONL, mas a entrega ao centro de pesquisa precisa de uma conferência contra a lista do ano e de outra estrutura, e o script faz as duas coisas num comando.
 
 ## Decisões de Pipeline
 
-- **Fonte de dados:** `data/PGE.GPDR.json` (gerado pelo time da PGE)
-- **Destino:** `data/coleta_tjsp_resultados.csv` (incremental, com checkpoint)
-- **Controle de repetição:** carrega processos já salvos a partir do CSV de saída – evita refazer coletas.
-- **Delay entre requisições:** `random.uniform(3.5, 7.2)` para não sobrecarregar o TJSP.
-- **Tratamento de múltiplos resultados:** utiliza método `resolve_multiple_results` do scraper.
+*Um tópico por decisão, no padrão `- **Afirmação.** Por quê e consequência.` Uma tabela de passos ou opções pode vir antes dos tópicos.*
+
+- **O estado fica num banco SQLite, e os `.txt` são visões regeneradas,** para que apagar um arquivo de saída nunca perca trabalho.
+- **A cadência é a do `Pacer` compartilhado,** porque o portal vê a taxa total de requisições, e não a de cada thread.
 
 ## Como Executar
 
 ```bash
-# A partir da raiz do projeto
-python scripts/coleta_PGE_GPDR_tjsp_fase_capa.py
+uv run python scripts/<nome_do_script>.py <argumento>
 ```
 
 ## Principais Parâmetros (constantes no código)
 
 | Constante | Valor | Descrição |
 |-----------|-------|-------------|
-| `INPUT_FILE` | `data/PGE.GPDR.json` | Arquivo com a lista de processos |
-| `OUTPUT_FILE` | `data/coleta_tjsp_resultados.csv` | Resultados incrementais |
-| `SLEEP_RANGE` | `3.5, 7.2` | Intervalo aleatório entre chamadas |
+| `ENTRADA` | `data/entrada/<projeto>.txt` | Lista de processos, um por linha |
+| `SAIDA` | `data/saida/<projeto>/` | Pasta de saída do projeto |
 
 ## Logs e Monitoramento
 
-- Logs são escritos no console e em `logs/coleta.log` (configurar `logging.basicConfig`).
-- Em caso de interrupção (`Ctrl+C`), o script finaliza graciosamente e os processos já coletados permanecem no CSV.
+*Como o script informa o progresso e onde o operador confere o resultado, seguindo o [padrão de logging](../guias/logging_padrao.md).*
 
 ## Falhas Conhecidas e Workarounds
 
-- **Problema:** Processos com número muito antigo retornam página vazia.  
-  **Workaround:** O script registra `[FALHA]` e continua.
-- **Problema:** O TJSP pode devolver captcha após muitas requisições.  
-  **Workaround:** Não implementado – é necessário reiniciar manualmente após pausa.
+*Um tópico por falha, no padrão `- **Sintoma.** O que fazer.`*
+
+- **O e-SAJ cai no meio da execução.** Nada se perde, e rodar o mesmo comando retoma de onde parou.
 
 ## Decisões Futuras
 
-- [ ] Implementar retry com backoff exponencial (biblioteca `tenacity`).
-- [ ] Enviar notificação ao Telegram ao final da coleta.
-- [ ] Paralelizar com `asyncio` para ganho de performance (cuidado com bloqueio).
+- [ ] Item que ficou para depois, com o motivo.
 
 ## Relação com Outros Artefatos
 
-- Depende do módulo `src/scrapers/scraper_tjsp_capa_request.py`.
-- Alimenta a base normalizada (issue #33).
+| Artefato | Usado para |
+|---|---|
+| [`menu`](menu.md) | Funções reaproveitadas, com o nome de cada uma |
 
 ## Lições Aprendidas
 
-- O checkpoint por CSV é simples e eficaz; evita reprocessar centenas de itens após falha.
-- O uso de `pathlib` tornou o script portável entre Windows e Linux.
+- **O que a experiência ensinou,** com o porquê.
+
+## Histórico de Modificações
+
+| Data | Usuário | Alteração |
+|------|---------|------------|
+| AAAA-MM-DD | @usuario_github | Criação |

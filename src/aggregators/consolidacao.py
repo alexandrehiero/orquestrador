@@ -1,6 +1,6 @@
 """Auditoria e consolidação da base JSONL de um ano.
 
-A base de uma coleta chega como JSONL, colocado à mão em `data_final/JSONL_final/`.
+A base de uma coleta chega como JSONL, colocado à mão em `data/estrutura_jsonl_final/`.
 Antes de virar a estrutura do GPDR, ela é confrontada com a lista do ano
 (`data/por_ano/`) para responder três perguntas: falta algum processo? algum
 aparece mais de uma vez? o grafo de relacionamento continua fechando depois de

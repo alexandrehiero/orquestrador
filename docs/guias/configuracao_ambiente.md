@@ -1,19 +1,22 @@
 # Configuração do Ambiente
 
-Guia para pesquisadores configurarem o ambiente local do projeto `orquestrador`.
+Este guia mostra como preparar uma máquina para rodar o `orquestrador`, onde ficam os dados locais e como ajustar a coleta por variáveis de ambiente.
 
 ## Pré-requisitos
 
-- **Python 3.11+** (versão declarada em `requires-python`, no `pyproject.toml`)
-- **uv** — gerenciador de pacotes e ambientes virtuais
+- **Python 3.11 ou mais novo,** a versão declarada em `requires-python` no `pyproject.toml`.
+- **uv,** o gerenciador de pacotes e de ambientes virtuais usado pelo projeto.
 
 ### Instalando o uv
 
 ```bash
-# macOS/Linux
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# macOS e Linux
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Ou via pip
+# Ou pelo pip
 pip install uv
 ```
 
@@ -25,59 +28,58 @@ cd orquestrador
 uv sync
 ```
 
-O `uv sync` cria o ambiente virtual (`.venv/`) e instala as dependências de `pyproject.toml`.
+O `uv sync` cria o ambiente virtual em `.venv/` e instala as dependências declaradas no `pyproject.toml`, nas versões fixadas pelo `uv.lock`.
 
 ## Executando código
 
 ```bash
-# Orquestrador de coleta (ponto de entrada do projeto)
+# Orquestrador de coleta, o ponto de entrada do projeto
 uv run python scripts/menu.py <nome_do_projeto>
 
 # Diagnóstico de seletores, antes de qualquer coleta em massa
 uv run python scripts/spike_seletores.py <nome_do_projeto>
 uv run python scripts/spike_seletores.py 0000001-58.2013.8.26.0477
 
-# Python interativo
-uv run python
+# Base final de um ano, depois de terminada a coleta
+uv run python scripts/preparar_base_final.py <ano>
 
-# Módulos
+# Python interativo e módulos
+uv run python
 uv run python -m src.scrapers.numero_processo
 ```
 
-O `<nome_do_projeto>` determina **todos** os caminhos de entrada e saída — um projeto é uma lista, um banco e uma pasta de saída. Bases diferentes com processos em comum não interferem uma na outra. Ver [`scripts/menu`](../scripts/menu.md). Num computador que já coleta, depois de uma versão nova do código, siga a [sequência de comandos](atualizar_notebook.md).
+O `<nome_do_projeto>` determina **todos** os caminhos de entrada e saída, porque um projeto é uma lista, um banco e uma pasta de saída, e assim bases diferentes com processos em comum não interferem uma na outra. O [`menu`](../scripts/menu.md) detalha a operação, e a [sequência de comandos](atualizar_notebook.md) mostra como levar à versão nova do código um computador que já coleta.
 
 ## Dados locais
 
-Coloque os dados em `data/`. Nem tudo ali é ignorado pelo Git: a **lista de entrada é versionada**, e apenas as saídas, os bancos e os temporários ficam de fora
-(`data/saida/`, `data/spike/`, `*.db`, `*.tmp`).
+Nada em `data/` vai para o Git. A [página inicial](../index.md#pastas-fora-do-github) descreve cada pasta e de onde vem o seu conteúdo, e esta seção lista os arquivos que o código gera nelas.
 
-| Caminho | Uso | Versionado? |
-|---------|-----|-------------|
-| `data/entrada/<projeto>.txt` | Lista de números CNJ, um por linha (`#` é comentário) | Sim |
-| `data/bancos/<projeto>.db` | Checkpoint SQLite da coleta | Não (`*.db`) |
-| `data/saida/<projeto>/base_final.jsonl` | Base final, pronta para `mongoimport` | Não |
-| `data/saida/<projeto>/orfaos.txt` | Pais citados sem registro — entrada da opção 3 | Não |
-| `data/saida/<projeto>/orfaos_diagnostico.txt` | Os mesmos órfãos, com os graus em que foram citados | Não |
-| `data/saida/<projeto>/falhas_pendentes.txt` | Fila da opção 2 | Não |
-| `data/saida/<projeto>/revisao_manual.txt` | Estouraram o teto de tentativas | Não |
-| `data/saida/<projeto>/numeros_invalidos.txt` | Números rejeitados na leitura, com o motivo | Não |
-| `data/saida/<projeto>/relatorio_rotas_novas_<data>.txt` | Desfecho de cada número recoletado pela opção 5 | Não |
-| `data/saida/<projeto>/atualizacao_nao_atualizados.txt` | Opção 6: registros mantidos ou desistidos, com o motivo | Não |
-| `data/spike/<numero>_g<grau>.html` | HTML salvo pelo diagnóstico de seletores | Não |
+| Arquivo em `data/saida/<projeto>/` | Conteúdo |
+|---------|-----|
+| `base_final.jsonl` | Base do projeto em JSONL, pronta para `mongoimport` |
+| `orfaos.txt` | Pais citados que ainda não têm registro, usados como entrada da opção 3 |
+| `orfaos_diagnostico.txt` | Os mesmos órfãos, com os graus em que foram citados |
+| `falhas_pendentes.txt` | Fila da opção 2 |
+| `revisao_manual.txt` | Processos que estouraram o teto de tentativas |
+| `numeros_invalidos.txt` | Números rejeitados na leitura, com o motivo |
+| `relatorio_recoleta_<data>.txt` | Desfecho de cada número recoletado pela opção 2 |
+| `relatorio_rotas_novas_<data>.txt` | Desfecho de cada número recoletado pela opção 5 |
+| `atualizacao_nao_atualizados.txt` | Registros que a opção 6 manteve ou desistiu de atualizar, com o motivo |
 
-Os arquivos de `data/saida/` são **visões regeneradas** a cada execução — o banco é a fonte da verdade. Apagar qualquer um deles não perde trabalho.
+Esses arquivos são **visões regeneradas** a cada execução, porque o banco é a fonte da verdade, e apagar qualquer um deles não perde trabalho.
 
-A base final de um ano ([`preparar_base_final`](../scripts_final/preparar_base_final.md)) usa mais estas fontes, todas fora do Git (`data/` e `data_final/` estão no `.gitignore`):
-
-| Caminho | Uso | De onde vem |
-|---------|-----|-------------|
-| `data/por_ano/processos_tjsp_<ano>.txt` | O que a coleta do ano devia ter respondido | Lista da PGE, dividida por ano |
-| `data/processos_PGE.json` | Movimentações do Atos da PGE (9 GB) | O `processos.json` do GPDR |
-| `data/ipca_mensal.csv` | IPCA número-índice, tabela 1737 do SIDRA | O mesmo arquivo do GPDR |
-| `data/unidades_foro_tjsp.md` | Código `OOOO` do CNJ → foro (Resolução TJSP nº 65/2008) | Copiado de `Codigos_dados_GPDR/data/` |
-| `data_final/JSONL_final/base_final_<ano>.jsonl` | Base do ano, entrada do script | Copiado à mão de `data/saida/<projeto>/` |
-| `data_final/JSON_final/base_final_<ano>.json` | Base final na estrutura do GPDR, + `.meta.json` | Gerado |
-| `data_final/auditoria/<ano>/` | Faltantes, duplicados, órfãos, `sem_dados` de rota nova e linhas removidas | Gerado |
+| Arquivo em `data/auditoria_final/<ano>/` | Conteúdo |
+|---------|-----|
+| `faltantes.txt` | Números da lista do ano ausentes do JSONL |
+| `sem_desfecho.txt` | Registros em `erro_persistente`, que voltam para a coleta |
+| `rotas_novas.txt` | Registros `sem_dados` do Colégio Recursal (`9xxx`) ou do DEPRE (`0500`), que voltam para a coleta pela rota nova |
+| `fora_da_lista.txt` | Registros do JSONL que não estão na lista, como os órfãos da opção 3, e que são mantidos |
+| `invalidos.txt` | Linhas da lista rejeitadas, com o motivo |
+| `nao_coletados.txt` | Números da lista ainda sem registro depois da coleta |
+| `orfaos.txt` | Pais citados que não estão nesta base, quase sempre por serem de outro ano |
+| `duplicados.txt` | Cada número repetido, com a linha mantida e a descartada |
+| `removidos_<carimbo>.jsonl` | Linhas tiradas do JSONL, byte a byte, para reconstituir a base anterior |
+| `recoletar_*.txt` | Listas criadas à mão para o `--recoletar`, como a dos precatórios sem autor |
 
 ## Variáveis de ambiente
 
@@ -86,7 +88,7 @@ A base final de um ano ([`preparar_base_final`](../scripts_final/preparar_base_f
 | `ORQUESTRADOR_DB_DIR` | `data/bancos` | Diretório dos bancos SQLite |
 | `ORQUESTRADOR_WORKERS` | `3` | Threads de coleta |
 
-**O banco não pode ficar em pasta sincronizada.** Clientes de sincronização (OneDrive, Google Drive, Dropbox) copiam o `.db` e o `-wal` em momentos diferentes e produzem um banco incoerente **sem emitir erro** — semanas de coleta perdidas em silêncio. O projeto detecta isso e se recusa a abrir:
+**O banco não pode ficar em pasta sincronizada.** Clientes como OneDrive, Google Drive e Dropbox copiam o `.db` e o `-wal` em momentos diferentes e produzem um banco incoerente **sem emitir erro**, o que perderia semanas de coleta em silêncio. Por isso o projeto detecta a pasta sincronizada e se recusa a abrir o banco, e a saída é apontar `ORQUESTRADOR_DB_DIR` para um disco local.
 
 ```bash
 # PowerShell
@@ -96,55 +98,44 @@ $env:ORQUESTRADOR_DB_DIR = 'C:\dados_coleta'
 export ORQUESTRADOR_DB_DIR=/home/voce/dados_coleta
 ```
 
-Aumentar `ORQUESTRADOR_WORKERS` **não** acelera a coleta: a cadência é global (uma requisição a cada 1,1–1,6 s, com ou sem workers; só os "Mais" das movimentações ficam fora dela). Os workers só evitam que um pico de latência numa página deixe a fila ociosa. Ver
-[`src/scrapers/esaj_client`](../src/scrapers/esaj_client.md).
+Aumentar `ORQUESTRADOR_WORKERS` **não** acelera a coleta, porque a cadência é global, de uma requisição a cada 1,1 a 1,6 s com qualquer número de workers, e só os "Mais" das movimentações ficam fora dela. Os workers apenas evitam que um pico de latência numa página deixe a fila ociosa, como explica o [`esaj_client`](../src/scrapers/esaj_client.md).
 
 ## Adicionando dependências
 
 ```bash
-# Dependência principal
-uv add pandas
-
-# Dependência de desenvolvimento
-uv add --dev pytest
-
-# Com versão específica
-uv add "beautifulsoup4>=4.12"
+uv add pandas                    # dependência de execução
+uv add --dev pytest              # dependência de desenvolvimento
+uv add "beautifulsoup4>=4.12"    # com versão mínima
 ```
 
-Sempre use `uv add` em vez de `pip install` direto — isso mantém `pyproject.toml` e `uv.lock` sincronizados.
-
-As dependências de execução do projeto são poucas e cada uma tem um motivo registrado:
+Use sempre `uv add` em vez de `pip install`, porque só assim o `pyproject.toml` e o `uv.lock` continuam sincronizados. As dependências de execução são poucas, e cada uma tem um motivo registrado.
 
 | Pacote | Onde é usado | Por quê |
 |--------|--------------|---------|
-| `curl_cffi` | [`esaj_client`](../src/scrapers/esaj_client.md) | Imita a impressão digital TLS de um navegador real; `requests` é bloqueado |
-| `beautifulsoup4` | `page_state`, parsers, `spike_seletores` | Parsing do HTML das capas |
-| `tqdm` | [`menu`](../scripts/menu.md) | Barra de progresso em coletas longas |
+| `curl_cffi` | [`esaj_client`](../src/scrapers/esaj_client.md) | Imita a impressão digital TLS de um navegador real, sem a qual o `requests` é bloqueado |
+| `beautifulsoup4` | `page_state`, parsers e `spike_seletores` | Leitura do HTML das capas |
+| `tqdm` | [`menu`](../scripts/menu.md) e [`preparar_base_final`](../scripts/preparar_base_final.md) | Barra de progresso em coletas longas |
 
 ## Documentação (MkDocs)
 
-```bash
-# Servidor local com live-reload
-uv run mkdocs serve
+O MkDocs fica no grupo de dependências `docs`, que o `uv sync` não instala por padrão, e por isso os comandos levam `--group docs`.
 
-# Build estático (pasta site/), falhando em qualquer link quebrado
-uv run mkdocs build --strict
+```bash
+# Servidor local com recarga automática
+uv run --group docs mkdocs serve
+
+# Conferência completa, que falha em qualquer link quebrado
+uv run --group docs mkdocs build --strict
 ```
 
-Use sempre `--strict` antes de abrir PR: ele promove link quebrado a erro, em vez de
-aviso.
-
-A documentação fica em `docs/`. Veja a [página inicial](../index.md) para a visão geral do projeto e o mapa dos módulos.
+Rode sempre o `--strict` antes de abrir um PR, porque ele transforma link quebrado em erro em vez de aviso. A documentação fica em `docs/`, e a [página inicial](../index.md) traz a visão geral do projeto e o mapa dos módulos.
 
 ## Documentando seu trabalho
 
-Copie o template ADR correspondente ao artefato, registre a página no `nav` do `mkdocs.yml` e abra PR com código e documentação juntos. **Toda página cabe em 150 linhas** — as regras que tornam isso viável estão em [Como documentar](../index.md#como-documentar).
-
-Pontos ambíguos ou que pareçam defeito vão direto para o [backlog](../backlog.md); invariantes que valeria testar, para o [backlog de testes](../backlog_testes.md).
+Copie o template ADR correspondente ao artefato, registre a página no `nav` do `mkdocs.yml` e abra o PR com código e documentação juntos. As regras de escrita, que mantêm cada página breve, estão em [como documentar](como_documentar.md).
 
 ## Referências
 
 - [Documentação do uv](https://docs.astral.sh/uv/)
-- [Página inicial da documentação](../index.md) — visão geral e mapa dos módulos
-- [Padrão de logging](logging_padrao.md) — convenções para scripts de pipeline
+- [Página inicial da documentação](../index.md), com a visão geral e o mapa dos módulos
+- [Padrão de logging](logging_padrao.md), com as convenções para scripts de pipeline

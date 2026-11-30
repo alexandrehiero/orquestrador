@@ -1,7 +1,7 @@
 site_name: Orquestrador de Coleta TJSP / e-SAJ
 site_description: >-
-  Coleta de processos judiciais do TJSP pelo portal e-SAJ e montagem de um
-  Data Lake em JSONL. Documentação em formato ADR.
+  Coleta de processos judiciais do TJSP pelo portal e-SAJ e montagem, por ano,
+  de uma base em JSON na estrutura do GPDR. Documentação em formato ADR.
 docs_dir: docs
 site_dir: site
 use_directory_urls: true
@@ -66,6 +66,7 @@ nav:
       - Configuração do ambiente: guias/configuracao_ambiente.md
       - Atualizar um notebook: guias/atualizar_notebook.md
       - Padrão de logging: guias/logging_padrao.md
+      - Como documentar: guias/como_documentar.md
 
   - Módulos (src):
       - Template de ADR de módulo: src/template_src.md
@@ -98,9 +99,7 @@ nav:
       - Template de ADR de script: scripts/template_script.md
       - Orquestrador interativo (menu): scripts/menu.md
       - Spike de seletores: scripts/spike_seletores.md
-
-  - Scripts finais:
-      - Base final de um ano: scripts_final/preparar_base_final.md
+      - Base final de um ano: scripts/preparar_base_final.md
 
   - Notebooks:
       - Template de ADR de notebook: notebooks/template_notebook.md

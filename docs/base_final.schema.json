@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Base final do orquestrador (estrutura do GPDR)",
+  "description": "Valida data/estrutura_json_final/base_final_<ano>.json, um array JSON com um documento por processo. As datas estão em Extended JSON ({\"$date\": ...}), que o mongoimport converte em Date.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/documento" },
+  "$defs": {
+    "texto": { "type": ["string", "null"] },
+    "dataTjsp": {
+      "description": "Data do e-SAJ, só com o dia, à meia-noite UTC.",
+      "type": "object",
+      "required": ["$date"],
+      "additionalProperties": false,
+      "properties": {
+        "$date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T00:00:00\\.000Z$" }
+      }
+    },
+    "dataPge": {
+      "description": "Instante do Atos da PGE, com fuso horário.",
+      "type": "object",
+      "required": ["$date"],
+      "properties": { "$date": { "type": "string" } }
+    },
+    "referencia": {
+      "type": "object",
+      "required": ["processo", "grau"],
+      "additionalProperties": false,
+      "properties": {
+        "processo": { "type": "string", "pattern": "^\\d{20}$" },
+        "grau": { "enum": [1, 2, null] }
+      }
+    },
+    "movimentoTjsp": {
+      "type": "object",
+      "required": ["descricao", "dataHora"],
+      "additionalProperties": false,
+      "properties": {
+        "descricao": { "$ref": "#/$defs/texto" },
+        "dataHora": { "anyOf": [{ "$ref": "#/$defs/dataTjsp" }, { "type": "null" }] }
+      }
+    },
+    "movimentoPge": {
+      "description": "Movimento do Atos da PGE, copiado da origem; só incidente é acrescentado.",
+      "type": "object",
+      "required": ["id", "descricao", "dataHora", "origem", "incidente"],
+      "properties": {
+        "id": { "type": "integer" },
+        "descricao": { "$ref": "#/$defs/texto" },
+        "complemento": { "$ref": "#/$defs/texto" },
+        "dataHora": { "anyOf": [{ "$ref": "#/$defs/dataPge" }, { "type": "null" }] },
+        "usuario": { "$ref": "#/$defs/texto" },
+        "cargo": { "$ref": "#/$defs/texto" },
+        "nucleo": { "$ref": "#/$defs/texto" },
+        "origem": { "$ref": "#/$defs/texto" },
+        "incidente": { "type": ["integer", "null"] },
+        "idsColapsados": { "type": "array", "items": { "type": "integer" } }
+      }
+    },
+    "valorCorrigido": {
+      "type": "object",
+      "required": ["moedaOriginal", "brlNominal", "brlAtualizado", "competencia", "fonteCompetencia",
+                   "referencia", "indice", "indiceOrigem", "indiceReferencia", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "moedaOriginal": { "type": "string" },
+        "brlNominal": { "type": ["number", "null"] },
+        "brlAtualizado": { "type": ["number", "null"] },
+        "competencia": { "type": "string", "pattern": "^\\d{4}-\\d{2}$" },
+        "fonteCompetencia": { "enum": ["ultimaDistribuicao", "ano_cnj"] },
+        "referencia": { "const": "2026-06" },
+        "indice": { "const": "IPCA-1737" },
+        "indiceOrigem": { "type": ["number", "null"] },
+        "indiceReferencia": { "type": "number" },
+        "status": { "enum": ["convertido", "fora_da_serie_ipca", "moeda_nao_identificada"] }
+      }
+    },
+    "polo": {
+      "type": "object",
+      "required": ["polo", "tiposParte", "pessoas", "representantes"],
+      "additionalProperties": false,
+      "properties": {
+        "polo": { "enum": ["ATIVO", "PASSIVO"] },
+        "tiposParte": { "type": "array", "maxItems": 0 },
+        "pessoas": { "type": "array", "items": { "type": "string" } },
+        "representantes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "documento": {
+      "type": "object",
+      "required": ["processo", "tribunal", "grau", "orgaoJulgador", "datas", "partes", "movimentos_tjsp",
+                   "_id", "movimentos_pge", "origem_pge", "relacionamento", "observacoes"],
+      "additionalProperties": false,
+      "properties": {
+        "processo": {
+          "type": "object",
+          "required": ["numero", "classe", "assunto", "valorAcao", "valorCorrigido", "foro", "status", "situacao"],
+          "additionalProperties": false,
+          "properties": {
+            "numero": { "type": "string", "pattern": "^\\d{20}$" },
+            "classe": {
+              "type": "object", "required": ["descricao"], "additionalProperties": false,
+              "properties": { "descricao": { "$ref": "#/$defs/texto" } }
+            },
+            "assunto": {
+              "type": "object", "required": ["descricao"], "additionalProperties": false,
+              "properties": { "descricao": { "$ref": "#/$defs/texto" } }
+            },
+            "valorAcao": { "type": ["number", "null"] },
+            "valorCorrigido": { "anyOf": [{ "$ref": "#/$defs/valorCorrigido" }, { "type": "null" }] },
+            "foro": {
+              "type": "object", "required": ["codigo", "descricao"], "additionalProperties": false,
+              "properties": {
+                "codigo": { "type": "string", "pattern": "^\\d{4}$" },
+                "descricao": { "$ref": "#/$defs/texto" }
+              }
+            },
+            "status": { "enum": ["coletado", "segredo_justica", "sem_dados", "erro_persistente"] },
+            "situacao": { "$ref": "#/$defs/texto" }
+          }
+        },
+        "tribunal": {
+          "const": { "sigla": "TJSP", "nome": "Tribunal de Justiça de São Paulo",
+                     "segmento": "JUSTICA_ESTADUAL", "jtr": 826 }
+        },
+        "grau": {
+          "anyOf": [
+            { "const": { "sigla": "G1", "nome": "1° Grau", "numero": 1 } },
+            { "const": { "sigla": "G2", "nome": "2° Grau", "numero": 2 } },
+            { "type": "null" }
+          ]
+        },
+        "orgaoJulgador": {
+          "type": "object", "required": ["nome", "juiz"], "additionalProperties": false,
+          "properties": { "nome": { "$ref": "#/$defs/texto" }, "juiz": { "$ref": "#/$defs/texto" } }
+        },
+        "datas": {
+          "type": "object", "required": ["ultimaDistribuicao", "ultimoMovimento"], "additionalProperties": false,
+          "properties": {
+            "ultimaDistribuicao": { "anyOf": [{ "$ref": "#/$defs/dataTjsp" }, { "type": "null" }] },
+            "ultimoMovimento": { "anyOf": [{ "$ref": "#/$defs/movimentoTjsp" }, { "type": "null" }] }
+          }
+        },
+        "partes": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/polo" } },
+        "movimentos_tjsp": { "type": "array", "items": { "$ref": "#/$defs/movimentoTjsp" } },
+        "_id": { "type": "string", "pattern": "^\\d{20}__[012]$" },
+        "movimentos_pge": {
+          "anyOf": [{ "type": "array", "items": { "$ref": "#/$defs/movimentoPge" } }, { "type": "null" }]
+        },
+        "origem_pge": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["pastaIds", "nucleos", "incidentes", "documentosOrigem", "totalMovimentos",
+                           "primeiroMovimento", "ultimoMovimento"],
+              "additionalProperties": false,
+              "properties": {
+                "pastaIds": { "type": "array", "items": { "type": "string" } },
+                "nucleos": { "type": "array", "items": { "type": "string" } },
+                "incidentes": { "type": "array", "items": { "type": ["integer", "null"] } },
+                "documentosOrigem": { "type": "integer", "minimum": 1 },
+                "totalMovimentos": { "type": "integer", "minimum": 0 },
+                "primeiroMovimento": { "anyOf": [{ "$ref": "#/$defs/dataPge" }, { "type": "null" }] },
+                "ultimoMovimento": { "anyOf": [{ "$ref": "#/$defs/dataPge" }, { "type": "null" }] }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "relacionamento": {
+          "type": "object", "required": ["tipo", "processo_pai", "processos_filhos"], "additionalProperties": false,
+          "properties": {
+            "tipo": { "enum": ["incidente", "recurso", "sem_vinculo", "indefinido"] },
+            "processo_pai": { "anyOf": [{ "$ref": "#/$defs/referencia" }, { "type": "null" }] },
+            "processos_filhos": { "type": "array", "items": { "$ref": "#/$defs/referencia" } }
+          }
+        },
+        "observacoes": { "type": "array", "items": { "type": "string" } }
+      },
+      "allOf": [
+        {
+          "description": "Sem valor da ação não há valor corrigido, e vice-versa.",
+          "if": { "properties": { "processo": { "properties": { "valorAcao": { "type": "null" } } } } },
+          "then": { "properties": { "processo": { "properties": { "valorCorrigido": { "type": "null" } } } } },
+          "else": { "properties": { "processo": { "properties": { "valorCorrigido": { "type": "object" } } } } }
+        },
+        {
+          "description": "movimentos_pge e origem_pge são nulos juntos (processo sem par no Atos da PGE).",
+          "if": { "properties": { "movimentos_pge": { "type": "null" } } },
+          "then": { "properties": { "origem_pge": { "type": "null" } } },
+          "else": { "properties": { "origem_pge": { "type": "object" } } }
+        }
+      ]
+    }
+  }
+}

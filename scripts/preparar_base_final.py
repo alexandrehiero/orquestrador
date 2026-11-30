@@ -1,24 +1,24 @@
 """Prepara a base final de um ano: confere, completa, desduplica e estrutura.
 
 Para usar depois de terminar uma coleta com o orquestrador e copiar o JSONL para
-`data_final/JSONL_final/base_final_<ano>.jsonl`:
+`data/estrutura_jsonl_final/base_final_<ano>.jsonl`:
 
   1 auditoria   (local) confronta o JSONL com data/por_ano/processos_tjsp_<ano>.txt
   2 coleta      (REDE)  busca no e-SAJ o que falta, os erro_persistente e os
                         sem_dados de 9xxx/0500, pelo próprio orquestrador
   3 consolidação(local) acrescenta a coleta ao JSONL e remove os duplicados
   4 índice PGE  (local) separa do processos_PGE.json os processos da base
-  5 estrutura   (local) grava data_final/JSON_final/base_final_<ano>.json
+  5 estrutura   (local) grava data/estrutura_json_final/base_final_<ano>.json
 
 Interromper é seguro em qualquer ponto. A coleta grava no banco do projeto
 `faltantes_<ano>` e retoma de onde parou; todo arquivo de saída só troca de nome
 no fim. Com a base já completa, rodar de novo não usa a rede nem reescreve o
 JSONL: só refaz a estrutura final.
 
-    uv run python scripts_final/preparar_base_final.py 2025
-    uv run python scripts_final/preparar_base_final.py 2025 --sem-coleta
-    uv run python scripts_final/preparar_base_final.py 2025 --amostra 2000
-    uv run python scripts_final/preparar_base_final.py 2025 --recoletar lista.txt
+    uv run python scripts/preparar_base_final.py 2025
+    uv run python scripts/preparar_base_final.py 2025 --sem-coleta
+    uv run python scripts/preparar_base_final.py 2025 --amostra 2000
+    uv run python scripts/preparar_base_final.py 2025 --recoletar lista.txt
 """
 
 import argparse
@@ -43,7 +43,10 @@ from src.store.sqlite_store import PastaSincronizadaError, SqliteStore
 from src.transformers import estrutura_gpdr, monetario
 from src.transformers.vinculo import INDEFINIDO, VERSAO_REGRA, derivar_vinculo
 
-DIR_FINAL = RAIZ / "data_final"
+DIR_JSONL = menu.DIR_DADOS / "estrutura_jsonl_final"
+DIR_JSON = menu.DIR_DADOS / "estrutura_json_final"
+DIR_AMOSTRA = menu.DIR_DADOS / "_amostra_final"
+DIR_AUDITORIA = menu.DIR_DADOS / "auditoria_final"
 ATOS_PGE = menu.DIR_DADOS / "processos_PGE.json"
 IPCA = menu.DIR_DADOS / "ipca_mensal.csv"
 FOROS = menu.DIR_DADOS / "unidades_foro_tjsp.md"
@@ -129,7 +132,7 @@ def coletar(ano, a_coletar, forcados=frozenset()):
     """
     menu.configurar_projeto(f"faltantes_{ano}")
     menu._escrever_atomico(menu.ENTRADA, [
-        f"# Gerado por scripts_final/preparar_base_final.py em {_agora()}", *a_coletar
+        f"# Gerado por scripts/preparar_base_final.py em {_agora()}", *a_coletar
     ])
     try:
         store = SqliteStore(menu.BANCO)
@@ -180,7 +183,7 @@ def main():
                         help="não usa a rede; os faltantes ficam só no relatório")
     parser.add_argument("--amostra", type=int, default=0,
                         help="smoke test: não coleta, não reescreve o JSONL e grava "
-                             "os N primeiros documentos em data_final/_amostra/")
+                             "os N primeiros documentos em data/_amostra_final/")
     parser.add_argument("--recoletar", metavar="ARQUIVO",
                         help="números (um por linha) a recoletar mesmo com desfecho; "
                              "com status igual, fica a coleta nova. Uso pontual, "
@@ -190,10 +193,10 @@ def main():
     amostra = args.amostra or None
 
     lista = menu.DIR_DADOS / "por_ano" / f"processos_tjsp_{ano}.txt"
-    jsonl = DIR_FINAL / "JSONL_final" / f"base_final_{ano}.jsonl"
-    destino = (DIR_FINAL / "_amostra" / f"base_final_{ano}_amostra.json" if amostra
-               else DIR_FINAL / "JSON_final" / f"base_final_{ano}.json")
-    dir_auditoria = DIR_FINAL / "auditoria" / ano
+    jsonl = DIR_JSONL / f"base_final_{ano}.jsonl"
+    destino = (DIR_AMOSTRA / f"base_final_{ano}_amostra.json" if amostra
+               else DIR_JSON / f"base_final_{ano}.json")
+    dir_auditoria = DIR_AUDITORIA / ano
     for caminho in (lista, jsonl, ATOS_PGE, IPCA, FOROS):
         if not caminho.exists():
             print(f"ERRO: arquivo não encontrado: {caminho}", file=sys.stderr)
@@ -234,7 +237,7 @@ def main():
     acrescentadas = sum(1 for l in mantidas.values() if l.fonte == consolidacao.FONTE_COLETA)
     filhos = consolidacao.mapa_filhos(mantidas)
     orfaos = consolidacao.orfaos(mantidas)
-    # Pelos anos que a LISTA tem, não pelo argumento: '1913_1973' e 'ano_atipico'
+    # Pelos anos que a LISTA tem, não pelo argumento: '1913_2007' e 'ano_atipico'
     # cobrem vários anos.
     anos_da_lista = {n[9:13] for n in alvo}
     orfaos_do_ano = sum(1 for n in orfaos if n[9:13] in anos_da_lista)
@@ -287,7 +290,7 @@ def main():
     escritos = contagens["documentos_escritos"]
     menu._escrever_atomico(destino.with_suffix(".meta.json"), [json.dumps({
         "gerado_em": _agora(),
-        "script_gerador": "scripts_final/preparar_base_final.py",
+        "script_gerador": "scripts/preparar_base_final.py",
         "arquivo_origem": str(jsonl),
         "arquivo_destino": str(destino),
         "arquivos_auxiliares": {"lista_do_ano": str(lista), "atos_pge": str(ATOS_PGE),
