@@ -39,13 +39,21 @@ def chave(processo, grau):
     return f"{processo}__{grau if grau else GRAU_INDETERMINADO}"
 
 
-#: Rótulo que só o contexto põe num polo. No requisitório (precatório, RPV) a
-#: entidade devedora é a única parte passiva, e a sucessora do credor falecido é
-#: quem recebe: ATIVO. Fora dele o sucessor pode ser do réu, então o parser deixa
-#: o rótulo em OUTRO e a regra mora aqui, onde as partes são vistas juntas — e
-#: vale para o bruto já coletado, na próxima opção 4, sem recoleta.
+#: Rótulos que só o contexto põe num polo. No requisitório (precatório, RPV) a
+#: entidade devedora é a única parte passiva, e todo o resto é quem recebe: a
+#: sucessora do credor falecido, o favorecido do pagamento, o cessionário que
+#: comprou o crédito, o inventariante do espólio ('Invtante' na Consulta de
+#: Requisitórios) — ATIVO. Fora dele o sucessor pode ser do réu e o favorecido,
+#: um terceiro, então o parser deixa esses rótulos em OUTRO e a regra mora aqui,
+#: onde as partes são vistas juntas — e vale para o bruto já coletado, na
+#: próxima opção 4, sem recoleta.
 _ROTULO_DEVEDORA_REQUISITORIO = "ent. devedora"
-_ROTULOS_SUCESSOR = {"sucessor", "sucessora"}
+_ROTULOS_CREDOR_REQUISITORIO = {
+    "sucessor", "sucessora",
+    "favorecido", "favorecida",
+    "cessionário", "cessionária", "cessionario", "cessionaria",
+    "invtante",
+}
 
 
 def _rotulo(parte):
@@ -55,7 +63,7 @@ def _rotulo(parte):
 def _polo(parte, requisitorio):
     """Polo da parte na estrutura final: o do parser, salvo a regra de contexto."""
     polo = parte.get("polo")
-    if requisitorio and polo == "OUTRO" and _rotulo(parte) in _ROTULOS_SUCESSOR:
+    if requisitorio and polo == "OUTRO" and _rotulo(parte) in _ROTULOS_CREDOR_REQUISITORIO:
         return "ATIVO"
     return polo
 
